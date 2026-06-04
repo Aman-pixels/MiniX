@@ -1,6 +1,6 @@
 import React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Heart, Plus } from "lucide-react";
+import { Heart, Plus, Star } from "lucide-react";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import { motion } from "framer-motion";
@@ -79,9 +79,16 @@ export default function ProductCard({ product }) {
             ${product.price}
           </span>
         </div>
-        <p className="text-zinc-600 text-[10px] font-mono uppercase tracking-widest">
-          {product.category?.name || product.category || "Apparel"} // {product.variants?.sizes?.length || 4} SIZES
-        </p>
+        <div className="flex justify-between items-center">
+          <p className="text-zinc-600 text-[10px] font-mono uppercase tracking-widest">
+            {product.category?.name || product.category || "Apparel"} // {product.variants?.sizes?.length || 4} SIZES
+          </p>
+          {(product.rating || 4.8) && (
+            <div className="flex items-center gap-1 text-[10px] font-mono text-zinc-500">
+              <Star size={10} className="fill-zinc-500" /> {product.rating || 4.8}
+            </div>
+          )}
+        </div>
       </div>
     </motion.div>
   );

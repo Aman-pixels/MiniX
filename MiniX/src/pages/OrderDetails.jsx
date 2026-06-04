@@ -2,24 +2,64 @@ import React, { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import Navbar from "../Components/Navbar";
 import Footer from "../Components/Footer";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Loader2 } from "lucide-react";
+import axios from "axios";
+import API_BASE_URL from "../config";
 
 export default function OrderDetails() {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const [order, setOrder] = useState(null);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    try {
-      const orders = JSON.parse(localStorage.getItem("minix-orders")) || [];
-      const found = orders.find(o => o.orderId === orderId);
-      setOrder(found || null);
-    } catch {
-      setOrder(null);
-    }
+    const fetchOrder = async () => {
+      try {
+        const { data } = await axios.get(`${API_BASE_URL}/api/orders/myorders`, {
+          withCredentials: true,
+        });
+        const found = data.orders?.find(o => o._id === orderId);
+        if (found) {
+          setOrder(found);
+        } else {
+          const localOrders = JSON.parse(localStorage.getItem("minix-orders")) || [];
+          setOrder(localOrders.find(o => o.orderId === orderId || o._id === orderId) || null);
+        }
+      } catch (e) {
+        const localOrders = JSON.parse(localStorage.getItem("minix-orders")) || [];
+        setOrder(localOrders.find(o => o.orderId === orderId || o._id === orderId) || null);
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchOrder();
   }, [orderId]);
 
-  if (!order) {
+  if (loading) {
+    return (
+      <div className="min-h-screen bg-black text-white flex flex-col">
+        <Navbar />
+        <div className="flex-1 flex flex-col items-center justify-center gap-4">
+          <Loader2 className="animate-spin text-white/40" size={32} />
+          <h2 className="text-sm font-mono text-white/40 uppercase tracking-widest">Loading Order...</h2>
+        </div>
+        <Footer />
+      </div>
+    );
+  }
+
+  const displayOrder = order ? {
+    orderId: order.orderId || order._id,
+    createdAt: order.createdAt,
+    status: order.orderStatus || order.status || "Processing",
+    address: order.shippingAddress || order.address || {},
+    paymentMethod: order.paymentMethod || "Card",
+    paymentStatus: order.paymentInfo?.status || order.paymentStatus || "Paid",
+    grandTotal: order.totalAmount || order.grandTotal || 0,
+    items: order.orderItems || order.items || [],
+  } : null;
+
+  if (!displayOrder) {
     return (
       <div className="min-h-screen bg-black text-white flex flex-col">
         <Navbar />
@@ -52,9 +92,9 @@ export default function OrderDetails() {
         <div className="bg-white/5 border border-white/10 rounded-2xl p-6 space-y-6">
           <div>
             <p className="text-sm text-gray-400">Order ID</p>
-            <p className="font-mono">{order.orderId}</p>
+            <p className="font-mono">{displayOrder.orderId}</p>
             <p className="text-sm text-gray-400 mt-1">
-              Placed on {new Date(order.createdAt).toLocaleString()}
+              Placed on {new Date(displayOrder.createdAt).toLocaleString()}
             </p>
           </div>
 
@@ -66,7 +106,7 @@ export default function OrderDetails() {
               
               {["Processing", "Shipped", "Out for Delivery", "Delivered"].map((step, idx) => {
                 const statuses = ["Processing", "Shipped", "Out for Delivery", "Delivered"];
-                const currentIdx = statuses.indexOf(order.status || "Processing");
+                const currentIdx = statuses.indexOf(displayOrder.status || "Processing");
                 const isCompleted = idx <= currentIdx;
                 const isActive = idx === currentIdx;
 
@@ -87,26 +127,26 @@ export default function OrderDetails() {
           <div className="grid sm:grid-cols-2 gap-6 mt-12">
             <div>
               <p className="text-sm text-gray-400 mb-1">Delivery Address</p>
-              <p>{order.address.name}</p>
+              <p>{displayOrder.address.name || displayOrder.address.fullName || "Customer"}</p>
               <p className="text-sm text-gray-300">
-                {order.address.house}, {order.address.street}
+                {displayOrder.address.house || displayOrder.address.address}, {displayOrder.address.street || displayOrder.address.city}
               </p>
               <p className="text-sm text-gray-300">
-                {order.address.city}, {order.address.state} – {order.address.pincode}
+                {displayOrder.address.city}, {displayOrder.address.state} – {displayOrder.address.pincode || displayOrder.address.postalCode}
               </p>
               <p className="text-sm text-gray-300">
-                Phone: {order.address.phone}
+                Phone: {displayOrder.address.phone || displayOrder.address.phoneNo}
               </p>
             </div>
 
             <div>
               <p className="text-sm text-gray-400 mb-1">Payment</p>
-              <p className="capitalize">{order.paymentMethod}</p>
+              <p className="capitalize">{displayOrder.paymentMethod}</p>
               <p className="text-sm text-gray-300">
-                Status: {order.paymentStatus}
+                Status: {displayOrder.paymentStatus}
               </p>
               <p className="text-sm text-gray-300 mt-2">
-                Total: ${order.grandTotal.toFixed(2)}
+                Total: ${displayOrder.grandTotal.toFixed(2)}
               </p>
             </div>
           </div>
@@ -114,8 +154,8 @@ export default function OrderDetails() {
           <div>
             <p className="text-sm text-gray-400 mb-2">Items</p>
             <div className="space-y-3">
-              {order.items.map(item => (
-                <div key={item.id} className="flex justify-between">
+              {displayOrder.items.map((item, i) => (
+                <div key={item.id || item._id || i} className="flex justify-between">
                   <div>
                     <p>{item.name}</p>
                     <p className="text-sm text-gray-400">

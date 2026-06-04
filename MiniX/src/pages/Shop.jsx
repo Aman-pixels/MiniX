@@ -2,7 +2,7 @@ import useSEO from "../hooks/useSEO";
 import React, { useState, useEffect } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useSearchParams } from "react-router-dom";
-import { Search, ChevronDown, Filter } from "lucide-react";
+import { Search, Filter, X } from "lucide-react";
 import axios from "axios";
 
 import ShopSkeleton from "../Components/skeletons/ShopSkeleton";
@@ -45,7 +45,7 @@ export default function Shop() {
   const [activeCategory, setActiveCategory] = useState(categoryFromURL);
   const [searchQuery, setSearchQuery] = useState(searchFromURL);
   const [sortType, setSortType] = useState("relevance");
-  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
 
   useEffect(() => {
     setActiveCategory(categoryFromURL.toUpperCase());
@@ -85,135 +85,225 @@ export default function Shop() {
     return 0;
   });
 
+  const SidebarContent = () => (
+    <>
+      {/* Search */}
+      <div className="relative mb-8">
+        <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40" />
+        <input
+          type="text"
+          placeholder="SEARCH..."
+          value={searchQuery}
+          onChange={(e) => {
+            setSearchQuery(e.target.value);
+            updateURL({ search: e.target.value });
+          }}
+          className="w-full bg-transparent border border-white/20 text-white text-xs font-mono uppercase tracking-widest pl-10 pr-4 py-3 focus:border-white outline-none transition-colors"
+        />
+      </div>
+
+      {/* Categories */}
+      <div className="mb-8 border-b border-white/10 pb-8">
+        <h3 className="text-sm font-bold uppercase tracking-widest mb-4">Categories</h3>
+        <div className="flex flex-col gap-3">
+          {categories.map((cat) => (
+            <button
+              key={cat}
+              onClick={() => {
+                setActiveCategory(cat);
+                updateURL({ category: cat });
+              }}
+              className={`text-left text-xs font-mono uppercase tracking-widest transition-colors flex items-center justify-between group ${
+                activeCategory === cat ? "text-white font-bold" : "text-zinc-500 hover:text-zinc-300"
+              }`}
+            >
+              <span>{cat}</span>
+              {activeCategory === cat && <span className="w-1.5 h-1.5 rounded-full bg-white block" />}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Sort */}
+      <div className="mb-8 border-b border-white/10 pb-8">
+        <h3 className="text-sm font-bold uppercase tracking-widest mb-4">Sort By</h3>
+        <div className="flex flex-col gap-4">
+          {[
+            { key: "relevance", label: "Relevance" },
+            { key: "lowToHigh", label: "Price Ascending" },
+            { key: "highToLow", label: "Price Descending" },
+          ].map((opt) => (
+            <label key={opt.key} className="flex items-center gap-3 cursor-pointer group">
+              <div className={`w-4 h-4 border flex items-center justify-center transition-colors ${sortType === opt.key ? 'border-white' : 'border-white/30 group-hover:border-white/60'}`}>
+                {sortType === opt.key && <div className="w-2 h-2 bg-white" />}
+              </div>
+              <span className={`text-xs font-mono uppercase tracking-widest ${sortType === opt.key ? 'text-white' : 'text-zinc-500 group-hover:text-zinc-300'}`}>
+                {opt.label}
+              </span>
+              <input
+                type="radio"
+                name="sort"
+                value={opt.key}
+                checked={sortType === opt.key}
+                onChange={() => setSortType(opt.key)}
+                className="hidden"
+              />
+            </label>
+          ))}
+        </div>
+      </div>
+
+      {/* Mock Size Filter */}
+      <div className="mb-8 border-b border-white/10 pb-8">
+        <h3 className="text-sm font-bold uppercase tracking-widest mb-4">Size</h3>
+        <div className="grid grid-cols-4 gap-2">
+          {['S', 'M', 'L', 'XL'].map(size => (
+            <button key={size} className="border border-white/20 text-zinc-500 text-[10px] font-mono py-2 hover:border-white hover:text-white transition-colors">
+              {size}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      {/* Mock Price Range Filter */}
+      <div className="mb-8 border-b border-white/10 pb-8">
+        <h3 className="text-sm font-bold uppercase tracking-widest mb-4">Price Range</h3>
+        <div className="flex flex-col gap-4">
+          {[
+            "Under $50",
+            "$50 - $100",
+            "$100 - $200",
+            "Over $200"
+          ].map((range) => (
+            <label key={range} className="flex items-center gap-3 cursor-pointer group">
+              <div className="w-4 h-4 border border-white/30 group-hover:border-white/60 flex items-center justify-center transition-colors"></div>
+              <span className="text-xs font-mono uppercase tracking-widest text-zinc-500 group-hover:text-zinc-300">
+                {range}
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+    </>
+  );
+
   return (
     <div className="bg-[#050505] text-white min-h-[100svh] pt-[120px]">
       <Navbar />
 
       <main className="max-w-[1400px] mx-auto px-6 lg:px-12 pb-32">
         {/* HEADER */}
-        <div className="py-12 md:py-24 border-b border-white/10 mb-12 relative overflow-hidden">
-          <motion.h1 
-            initial={{ opacity: 0, y: 50 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-            className="text-[4rem] md:text-[8rem] font-black uppercase tracking-tighter leading-none"
+        <div className="py-8 md:py-16 border-b border-white/10 mb-12 relative overflow-hidden flex flex-col md:flex-row justify-between md:items-end gap-6">
+          <div>
+            <motion.h1 
+              initial={{ opacity: 0, y: 50 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
+              className="text-[3rem] md:text-[6rem] font-black uppercase tracking-tighter leading-none"
+            >
+              Archive
+            </motion.h1>
+            <motion.p 
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              transition={{ delay: 0.4, duration: 1 }}
+              className="text-zinc-500 font-mono text-sm uppercase tracking-widest mt-4 max-w-md"
+            >
+              A complete log of all issued garments.
+            </motion.p>
+          </div>
+          
+          <button 
+             onClick={() => setMobileFiltersOpen(true)}
+             className="lg:hidden w-max flex items-center gap-2 border border-white/20 px-6 py-3 text-xs font-mono uppercase tracking-widest hover:bg-white hover:text-black transition-colors"
           >
-            Archive
-          </motion.h1>
-          <motion.p 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ delay: 0.4, duration: 1 }}
-            className="text-zinc-500 font-mono text-sm uppercase tracking-widest mt-6 max-w-md"
-          >
-            A complete log of all issued garments. Sort, filter, and discover the kinetics.
-          </motion.p>
+             <Filter size={14} /> Filters & Sort
+          </button>
         </div>
 
-        {/* CONTROLS */}
-        <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-8 mb-16">
-          {/* Categories */}
-          <div className="flex flex-wrap gap-2">
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                onClick={() => {
-                  setActiveCategory(cat);
-                  updateURL({ category: cat });
-                }}
-                className={`px-5 py-2 text-xs font-mono uppercase tracking-widest transition-all duration-300 border ${
-                  activeCategory === cat
-                    ? "border-white text-black bg-white"
-                    : "border-white/20 text-white/50 hover:text-white hover:border-white/50"
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </div>
-
-          {/* Search + Sort */}
-          <div className="flex items-center gap-4 w-full lg:w-auto">
-            <div className="relative flex-1 lg:w-64">
-              <Search size={14} className="absolute left-4 top-1/2 -translate-y-1/2 text-white/40" />
-              <input
-                type="text"
-                placeholder="SEARCH..."
-                value={searchQuery}
-                onChange={(e) => {
-                  setSearchQuery(e.target.value);
-                  updateURL({ search: e.target.value });
-                }}
-                className="w-full bg-transparent border border-white/20 text-white text-xs font-mono uppercase tracking-widest pl-10 pr-4 py-3 focus:border-white outline-none transition-colors"
-              />
-            </div>
-
-            <div className="relative">
-              <button
-                onClick={() => setDropdownOpen((s) => !s)}
-                className="flex items-center gap-3 border border-white/20 px-5 py-3 text-xs font-mono uppercase tracking-widest hover:border-white transition-colors"
-              >
-                <Filter size={14} /> Sort
-              </button>
-
-              <AnimatePresence>
-                {dropdownOpen && (
-                  <motion.div
-                    initial={{ opacity: 0, y: 10 }}
-                    animate={{ opacity: 1, y: 0 }}
-                    exit={{ opacity: 0, y: 10 }}
-                    className="absolute right-0 mt-2 w-48 bg-[#111] border border-white/10 z-20 shadow-2xl"
-                  >
-                    {[
-                      { key: "relevance", label: "Relevance" },
-                      { key: "lowToHigh", label: "Price Ascending" },
-                      { key: "highToLow", label: "Price Descending" },
-                    ].map((opt) => (
-                      <button
-                        key={opt.key}
-                        onClick={() => {
-                          setSortType(opt.key);
-                          setDropdownOpen(false);
-                        }}
-                        className={`block w-full text-left px-5 py-3 text-xs font-mono uppercase tracking-widest transition-colors ${sortType === opt.key ? 'bg-white text-black' : 'text-zinc-400 hover:bg-white/10 hover:text-white'}`}
-                      >
-                        {opt.label}
-                      </button>
-                    ))}
-                  </motion.div>
-                )}
-              </AnimatePresence>
+        {/* 2-COLUMN LAYOUT */}
+        <div className="grid lg:grid-cols-4 gap-12">
+          
+          {/* LEFT SIDEBAR (Desktop) */}
+          <div className="hidden lg:block lg:col-span-1 border-r border-white/10 pr-8">
+            <div className="sticky top-[120px] max-h-[calc(100vh-140px)] overflow-y-auto custom-scrollbar pr-4">
+              <SidebarContent />
             </div>
           </div>
+
+          {/* PRODUCT GRID (col-span-3) */}
+          <div className="lg:col-span-3">
+            {/* Header info for active filters */}
+            <div className="flex justify-between items-center mb-8 text-xs font-mono uppercase tracking-widest text-zinc-500">
+              <span>{activeCategory === "ALL" ? "All Products" : activeCategory}</span>
+              <span>{sortedProducts.length} Items</span>
+            </div>
+
+            {loading ? (
+              <ShopSkeleton />
+            ) : sortedProducts.length === 0 ? (
+              <div className="py-32 flex flex-col items-center justify-center border border-white/10 text-center">
+                <p className="text-4xl font-black uppercase tracking-tighter text-white/20 mb-2">No Signal</p>
+                <p className="text-zinc-500 font-mono text-sm uppercase tracking-widest">Adjust your filters</p>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-12">
+                <AnimatePresence mode="popLayout">
+                  {sortedProducts.map((product, idx) => (
+                    <motion.div
+                      key={product._id || product.slug}
+                      layout
+                      initial={{ opacity: 0, y: 50 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, scale: 0.9 }}
+                      transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: idx * 0.05 }}
+                    >
+                      <ProductCard product={product} />
+                    </motion.div>
+                  ))}
+                </AnimatePresence>
+              </div>
+            )}
+          </div>
+
         </div>
-
-        {/* GRID */}
-        {loading ? (
-          <ShopSkeleton />
-        ) : sortedProducts.length === 0 ? (
-          <div className="py-32 flex flex-col items-center justify-center border border-white/10 text-center">
-            <p className="text-4xl font-black uppercase tracking-tighter text-white/20 mb-2">No Signal</p>
-            <p className="text-zinc-500 font-mono text-sm uppercase tracking-widest">Adjust your filters</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-x-8 gap-y-16">
-            <AnimatePresence mode="popLayout">
-              {sortedProducts.map((product, idx) => (
-                <motion.div
-                  key={product._id || product.slug}
-                  layout
-                  initial={{ opacity: 0, y: 50 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.9 }}
-                  transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1], delay: idx * 0.05 }}
-                >
-                  <ProductCard product={product} />
-                </motion.div>
-              ))}
-            </AnimatePresence>
-          </div>
-        )}
       </main>
+
+      {/* MOBILE FILTERS DRAWER */}
+      <AnimatePresence>
+        {mobileFiltersOpen && (
+          <motion.div 
+            initial={{ opacity: 0, x: "100%" }}
+            animate={{ opacity: 1, x: 0 }}
+            exit={{ opacity: 0, x: "100%" }}
+            transition={{ type: "tween", duration: 0.3 }}
+            className="fixed inset-0 z-[100] bg-[#0c0c0c] flex flex-col"
+          >
+            <div className="flex justify-between items-center p-6 border-b border-white/10 shrink-0">
+              <h2 className="text-xl font-black uppercase tracking-tighter">Filters</h2>
+              <button 
+                onClick={() => setMobileFiltersOpen(false)}
+                className="text-white hover:text-zinc-400 transition-colors"
+              >
+                <X size={24} />
+              </button>
+            </div>
+            
+            <div className="p-6 overflow-y-auto flex-1">
+              <SidebarContent />
+            </div>
+
+            <div className="p-6 border-t border-white/10 shrink-0">
+              <button 
+                onClick={() => setMobileFiltersOpen(false)}
+                className="w-full bg-white text-black font-bold uppercase tracking-widest text-xs py-4 hover:bg-zinc-200 transition-colors"
+              >
+                Apply Filters ({sortedProducts.length})
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <Footer />
     </div>

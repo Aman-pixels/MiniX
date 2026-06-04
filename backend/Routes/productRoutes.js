@@ -12,6 +12,7 @@ const {
   updateProduct,
   deleteProduct,
   getAllProductsAdmin,
+  createProductReview,
 } = require("../Controllers/productController");
 
 // Public
@@ -23,6 +24,7 @@ router.get("/:slug", getProductBySlug);
 
 // Admin
 router.post("/create", protect, isAdmin, createProduct);
+router.post("/:id/reviews", protect, createProductReview);
 router.get("/admin/all", protect, isAdmin, getAllProductsAdmin);
 router.put("/:id", protect, isAdmin, updateProduct);
 router.delete("/:id", protect, isAdmin, deleteProduct);

@@ -5,6 +5,8 @@ import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import { useAuth } from "../context/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
+import axios from "axios";
+import API_BASE_URL from "../config";
 import {
   Search,
   User,
@@ -32,6 +34,8 @@ export default function Navbar() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [searchSuggestions, setSearchSuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
 
   useEffect(() => {
     const handleScroll = () => setScrolled(window.scrollY > 50);
@@ -44,11 +48,31 @@ export default function Navbar() {
     setMenuOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    if (searchQuery.trim().length > 1) {
+      const fetchSuggestions = async () => {
+        try {
+          const { data } = await axios.get(`${API_BASE_URL}/api/product/search?q=${searchQuery}`);
+          setSearchSuggestions(data.products || []);
+          setShowSuggestions(true);
+        } catch (e) {
+          console.error(e);
+        }
+      };
+      const delay = setTimeout(fetchSuggestions, 300);
+      return () => clearTimeout(delay);
+    } else {
+      setSearchSuggestions([]);
+      setShowSuggestions(false);
+    }
+  }, [searchQuery]);
+
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
       navigate(`/shop?search=${encodeURIComponent(searchQuery)}`);
       setSearchQuery("");
+      setShowSuggestions(false);
       setMenuOpen(false);
     }
   };
@@ -98,18 +122,54 @@ export default function Navbar() {
           <div className="flex-1 flex items-center justify-end gap-6 text-white">
             
             {/* INLINE SEARCH BAR (Hidden on mobile) */}
-            <form onSubmit={handleSearchSubmit} className="hidden lg:flex items-center relative">
-              <input
-                type="text"
-                placeholder="Search catalog..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="bg-transparent border-b border-[#47484c] text-white text-xs font-mono uppercase tracking-widest px-2 py-1 focus:border-white focus:outline-none transition-colors w-40 focus:w-56"
-              />
-              <button type="submit" className="absolute right-0 text-[#4c4e51] hover:text-white transition-colors">
-                <Search size={16} />
-              </button>
-            </form>
+            <div className="hidden lg:flex flex-col relative z-[60]">
+              <form onSubmit={handleSearchSubmit} className="flex items-center relative">
+                <input
+                  type="text"
+                  placeholder="Search catalog..."
+                  value={searchQuery}
+                  onFocus={() => {
+                    if (searchSuggestions.length > 0) setShowSuggestions(true);
+                  }}
+                  onBlur={() => setTimeout(() => setShowSuggestions(false), 200)}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="bg-transparent border-b border-[#47484c] text-white text-xs font-mono uppercase tracking-widest px-2 py-1 focus:border-white focus:outline-none transition-colors w-40 focus:w-56"
+                />
+                <button type="submit" className="absolute right-0 text-[#4c4e51] hover:text-white transition-colors">
+                  <Search size={16} />
+                </button>
+              </form>
+              
+              {/* AUTOCOMPLETE DROPDOWN */}
+              <AnimatePresence>
+                {showSuggestions && searchSuggestions.length > 0 && (
+                  <motion.div
+                    initial={{ opacity: 0, y: -10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={{ opacity: 0, y: -10 }}
+                    className="absolute top-full right-0 mt-4 w-72 bg-[#111] border border-[#222] shadow-2xl flex flex-col z-[100] overflow-hidden"
+                  >
+                    {searchSuggestions.map((item) => (
+                      <div
+                        key={item._id || item.id}
+                        onClick={() => {
+                          navigate(`/product/${item._id || item.id}`);
+                          setSearchQuery("");
+                          setShowSuggestions(false);
+                        }}
+                        className="flex items-center gap-4 p-3 hover:bg-[#1a1a1a] cursor-pointer transition-colors border-b border-[#222] last:border-none"
+                      >
+                        <img src={item.images?.[0] || item.image} alt={item.name} className="w-10 h-12 object-cover bg-zinc-900" />
+                        <div className="flex flex-col">
+                          <span className="text-xs font-bold text-white uppercase tracking-tight line-clamp-1">{item.name}</span>
+                          <span className="text-[10px] font-mono text-zinc-500">${item.price}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </motion.div>
+                )}
+              </AnimatePresence>
+            </div>
 
             <button onClick={() => navigate(user ? "/profile" : "/auth")} className="hover:text-zinc-400 transition-colors hidden md:block">
               <User size={20} strokeWidth={1.5} />

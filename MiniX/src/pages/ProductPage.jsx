@@ -2,13 +2,14 @@ import React, { useEffect, useMemo, useState } from "react";
 import useSEO from "../hooks/useSEO";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { motion, AnimatePresence } from "framer-motion";
-import { ArrowLeft, ShoppingBag, Heart } from "lucide-react";
+import { ArrowLeft, ShoppingBag, Heart, Star } from "lucide-react";
 
 import Navbar from "../Components/Navbar";
 import Footer from "../Components/Footer";
 import ProductSkeleton from "../Components/skeletons/ProductSkeleton";
 import ProductCard from "../Components/ProductCard";
 
+import { useAuth } from "../context/AuthContext";
 import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import axios from "axios";
@@ -20,8 +21,14 @@ export default function ProductPage() {
 
   const { addToCart } = useCart();
   const { toggleWishlist, isWishlisted } = useWishlist();
+  const { user } = useAuth();
 
   const [dbProduct, setDbProduct] = useState(null);
+  const [rating, setRating] = useState(0);
+  const [comment, setComment] = useState("");
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState("");
+  const [showReviewForm, setShowReviewForm] = useState(false);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -44,6 +51,9 @@ export default function ProductPage() {
     return {
       ...dbProduct,
       category: dbProduct.category?.name || "Product",
+      rating: dbProduct.rating || 0,
+      numReviews: dbProduct.numReviews || 0,
+      reviews: dbProduct.reviews || [],
       variants: {
         sizes: ["S", "M", "L", "XL"],
         colors: [
@@ -123,6 +133,32 @@ export default function ProductPage() {
     navigate("/checkout");
   };
 
+  const submitReviewHandler = async (e) => {
+    e.preventDefault();
+    if (!rating || !comment) {
+      setReviewMessage("Please enter rating and comment");
+      return;
+    }
+    try {
+      setReviewLoading(true);
+      const { data } = await axios.post(
+        `${API_BASE_URL}/api/product/${id}/reviews`,
+        { rating, comment },
+        { withCredentials: true }
+      );
+      setReviewMessage("Review submitted successfully");
+      setRating(0);
+      setComment("");
+      setShowReviewForm(false);
+      const res = await axios.get(`${API_BASE_URL}/api/product/${id}`);
+      setDbProduct(res.data.product);
+    } catch (err) {
+      setReviewMessage(err.response?.data?.message || err.message);
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
   const isInWishlist = isWishlisted(product._id || id);
 
   return (
@@ -181,6 +217,19 @@ export default function ProductPage() {
               <h1 className="text-5xl md:text-6xl font-black uppercase tracking-tighter leading-none mb-6">
                 {product.name}
               </h1>
+              
+              {/* REVIEWS SUMMARY */}
+              <div className="flex items-center gap-2 mb-4">
+                <div className="flex items-center text-zinc-400">
+                  {[...Array(5)].map((_, i) => (
+                    <Star key={i} size={14} className={i < Math.floor(product.rating) ? "fill-white text-white" : "text-zinc-800 fill-zinc-800"} />
+                  ))}
+                </div>
+                <span className="text-xs font-mono text-zinc-400">
+                  {product.rating} ({product.numReviews} Reviews)
+                </span>
+              </div>
+              
               <p className="text-2xl font-mono text-zinc-300">
                 ${product.price}.00
               </p>
@@ -262,6 +311,88 @@ export default function ProductPage() {
               </div>
             </div>
           </motion.div>
+        </div>
+
+        {/* REVIEWS SECTION */}
+        <div className="mt-20 pt-16 border-t border-white/10">
+          <div className="flex items-center justify-between mb-8">
+            <h3 className="text-2xl font-black uppercase tracking-tighter text-white">Reviews</h3>
+            {user && !showReviewForm && (
+              <button 
+                onClick={() => setShowReviewForm(true)}
+                className="text-xs font-mono uppercase tracking-widest border border-white/20 px-4 py-2 hover:bg-white hover:text-black transition-colors"
+              >
+                Write a Review
+              </button>
+            )}
+          </div>
+          
+          {showReviewForm && (
+            <div className="bg-[#111] p-8 border border-white/5 mb-12">
+              <h4 className="text-lg font-black uppercase tracking-tighter mb-4 text-white">Submit your review</h4>
+              {reviewMessage && (
+                <div className="mb-4 text-xs font-mono uppercase tracking-widest text-pink-500">{reviewMessage}</div>
+              )}
+              <form onSubmit={submitReviewHandler} className="flex flex-col gap-6">
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-2">Rating</label>
+                  <select 
+                    value={rating} 
+                    onChange={(e) => setRating(Number(e.target.value))}
+                    className="w-full bg-black border border-white/20 text-white text-sm p-3 focus:outline-none focus:border-white transition-colors"
+                  >
+                    <option value="">Select Rating...</option>
+                    <option value="1">1 - Poor</option>
+                    <option value="2">2 - Fair</option>
+                    <option value="3">3 - Good</option>
+                    <option value="4">4 - Very Good</option>
+                    <option value="5">5 - Excellent</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[10px] font-mono uppercase tracking-widest text-zinc-500 mb-2">Comment</label>
+                  <textarea 
+                    value={comment}
+                    onChange={(e) => setComment(e.target.value)}
+                    rows="3"
+                    className="w-full bg-black border border-white/20 text-white text-sm p-3 focus:outline-none focus:border-white transition-colors"
+                    placeholder="What do you think about this product?"
+                  ></textarea>
+                </div>
+                <div className="flex gap-4">
+                  <button type="submit" disabled={reviewLoading} className="bg-white text-black font-bold uppercase tracking-widest text-xs px-6 py-3 hover:bg-zinc-200 transition-colors">
+                    {reviewLoading ? "Submitting..." : "Submit Review"}
+                  </button>
+                  <button type="button" onClick={() => setShowReviewForm(false)} className="border border-white/20 text-white font-bold uppercase tracking-widest text-xs px-6 py-3 hover:bg-white/5 transition-colors">
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </div>
+          )}
+
+          {product.reviews.length === 0 ? (
+            <p className="text-sm text-zinc-500 font-mono">No reviews yet. Be the first to review this product.</p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+              {product.reviews.map(review => (
+                <div key={review._id || review.id} className="bg-[#111] p-6 border border-white/5">
+                  <div className="flex justify-between items-start mb-4">
+                    <div>
+                      <p className="font-bold text-sm text-white mb-1">{review.name || review.user}</p>
+                      <div className="flex items-center">
+                        {[...Array(5)].map((_, i) => (
+                          <Star key={i} size={10} className={i < review.rating ? "fill-white text-white" : "text-zinc-800 fill-zinc-800"} />
+                        ))}
+                      </div>
+                    </div>
+                    <span className="text-[10px] font-mono text-zinc-500">{review.createdAt ? review.createdAt.substring(0,10) : review.date || "Just now"}</span>
+                  </div>
+                  <p className="text-sm text-zinc-400 leading-relaxed">"{review.comment}"</p>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
         {/* TOAST */}
