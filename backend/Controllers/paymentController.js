@@ -1,5 +1,6 @@
 const PaymentMethod = require("../Models/PaymentMethod");
 const asyncHandler = require("../Middleware/asyncHandler");
+const orderItemsHash = require("../utils/orderItemsHash");
 
 // Initialize Stripe
 const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
@@ -14,19 +15,29 @@ exports.createPaymentIntent = asyncHandler(async (req, res) => {
 
     const { items, currency = "usd" } = req.body;
 
-    if (!items || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0) {
         res.status(400);
         throw new Error("No items in checkout");
+    }
+    if (typeof currency !== "string" || currency.toLowerCase() !== "usd") {
+        res.status(400);
+        throw new Error("Only USD payments are currently supported");
     }
 
     // Calculate total & Check Stock based on DB
     const Product = require("../Models/Product"); // Ensure model is imported
     let totalAmount = 0;
     const SHIPPING_COST = 5; // Fixed shipping cost
+    const requestedStock = new Map();
 
     console.log("[PAYMENT] Processing Payment for items:", items.length);
 
     for (const item of items) {
+        const quantity = Number(item.quantity);
+        if (!Number.isInteger(quantity) || quantity < 1) {
+            res.status(400);
+            throw new Error("Order quantities must be positive whole numbers");
+        }
         // Find product
         const product = await Product.findById(item.product);
         if (!product) {
@@ -34,14 +45,23 @@ exports.createPaymentIntent = asyncHandler(async (req, res) => {
             throw new Error(`Product not found: ${item.product}`);
         }
 
-        // Check Stock
-        if (product.stock < item.quantity) {
+        if (item.size && !product.variants?.sizes?.includes(item.size)) {
             res.status(400);
-            throw new Error(`Not enough stock for ${product.name}. Available: ${product.stock}`);
+            throw new Error(`Size ${item.size} is not available for ${product.name}`);
         }
 
         // Add to total (Use DB price)
-        totalAmount += product.price * item.quantity;
+        totalAmount += product.price * quantity;
+        const productId = product._id.toString();
+        requestedStock.set(productId, (requestedStock.get(productId) || 0) + quantity);
+    }
+
+    for (const [productId, quantity] of requestedStock) {
+        const product = await Product.findById(productId);
+        if (product.stock < quantity) {
+            res.status(400);
+            throw new Error(`Not enough stock for ${product.name}. Available: ${product.stock}`);
+        }
     }
 
     // Add Shipping
@@ -56,7 +76,8 @@ exports.createPaymentIntent = asyncHandler(async (req, res) => {
 
     const paymentIntent = await stripe.paymentIntents.create({
         amount: Math.round(totalAmount * 100), // Stripe expects cents
-        currency,
+        currency: currency.toLowerCase(),
+        metadata: { userId: req.user.id, itemsHash: orderItemsHash(items) },
         automatic_payment_methods: {
             enabled: true,
         },

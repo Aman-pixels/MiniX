@@ -19,6 +19,8 @@ const orderSchema = new mongoose.Schema(
           type: Number,
           required: true,
         },
+        size: { type: String, default: "" },
+        color: { type: String, default: "" },
         price: {
           type: Number,
           required: true,
@@ -41,6 +43,12 @@ const orderSchema = new mongoose.Schema(
       type: String,
       enum: ["pending", "paid", "failed"],
       default: "pending",
+    },
+
+    paymentIntentId: {
+      type: String,
+      unique: true,
+      sparse: true,
     },
 
     orderStatus: {

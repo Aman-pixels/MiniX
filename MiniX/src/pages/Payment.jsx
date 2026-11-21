@@ -1,297 +1,184 @@
-import React, { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { loadStripe } from "@stripe/stripe-js";
-import {
-    Elements,
-    PaymentElement,
-    useStripe,
-    useElements,
-} from "@stripe/react-stripe-js";
+import { Elements, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import axios from "axios";
 import Navbar from "../Components/Navbar";
 import Footer from "../Components/Footer";
 import { useCart } from "../context/CartContext";
 import API_BASE_URL from "../config";
 
-// Initialize Stripe outside component to avoid recreation
-// Initialize Stripe outside component to avoid recreation
-const stripePromise = loadStripe(import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY);
+const publishableKey = import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
+const stripePromise = publishableKey ? loadStripe(publishableKey) : null;
 
-// --- MOCK PAYMENT FORM COMPONENT ---
-const MockPaymentForm = ({ orderData, onSuccess }) => {
-    const [isProcessing, setIsProcessing] = useState(false);
-    const [formData, setFormData] = useState({
-        cardNumber: "",
-        expiry: "",
-        cvc: "",
-        name: "Test User"
+function CheckoutForm({ clientSecret, orderData }) {
+  const stripe = useStripe();
+  const elements = useElements();
+  const navigate = useNavigate();
+  const { clearCart } = useCart();
+  const [searchParams] = useSearchParams();
+  const [message, setMessage] = useState("");
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [isCompleting, setIsCompleting] = useState(false);
+  const completionStarted = useRef(false);
+
+  const createOrder = useCallback(async (paymentIntent) => {
+    if (completionStarted.current) return;
+    completionStarted.current = true;
+    setIsCompleting(true);
+    setMessage("");
+    try {
+      const { data } = await axios.post(
+        `${API_BASE_URL}/api/orders`,
+        { ...orderData, paymentInfo: { id: paymentIntent.id } },
+        { withCredentials: true }
+      );
+      if (!data.success) throw new Error("The payment succeeded, but the order could not be created.");
+      localStorage.setItem("minix-last-order", JSON.stringify(data.order));
+      sessionStorage.removeItem("minix-payment-order");
+      clearCart();
+      navigate("/order-success");
+    } catch (error) {
+      completionStarted.current = false;
+      setMessage(error.response?.data?.message || error.message || "Could not finish your order.");
+    } finally {
+      setIsCompleting(false);
+      setIsProcessing(false);
+    }
+  }, [clearCart, navigate, orderData]);
+
+  // Stripe returns here after any required bank or card authentication.
+  useEffect(() => {
+    const returnedFromStripe = searchParams.get("return") === "1";
+    if (!returnedFromStripe || !stripe || !clientSecret) return;
+
+    let cancelled = false;
+    setIsProcessing(true);
+    stripe.retrievePaymentIntent(clientSecret).then(({ paymentIntent, error }) => {
+      if (cancelled) return;
+      if (error || paymentIntent?.status !== "succeeded") {
+        setMessage(error?.message || "Payment was not completed. Please try again.");
+        setIsProcessing(false);
+        return;
+      }
+      createOrder(paymentIntent);
+    }).catch((error) => {
+      if (cancelled) return;
+      setMessage(error.message || "Could not confirm payment status.");
+      setIsProcessing(false);
     });
 
-    const handleChange = (e) => {
-        setFormData({ ...formData, [e.target.name]: e.target.value });
-    };
+    return () => { cancelled = true; };
+  }, [clientSecret, createOrder, searchParams, stripe]);
 
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-        setIsProcessing(true);
+  const handleSubmit = async (event) => {
+    event.preventDefault();
+    if (!stripe || !elements || isProcessing) return;
+    setIsProcessing(true);
+    setMessage("");
 
-        // Simulate API delay
-        setTimeout(async () => {
-            // Create Order in Backend
-            try {
-                const { data } = await axios.post(
-                    `${API_BASE_URL}/api/orders`,
-                    {
-                        ...orderData,
-                        paymentInfo: {
-                            id: "MOCK_txn_" + Date.now(),
-                            status: "succeeded",
-                        },
-                    },
-                    { withCredentials: true }
-                );
+    try {
+      const { error, paymentIntent } = await stripe.confirmPayment({
+        elements,
+        confirmParams: { return_url: `${window.location.origin}/payment?return=1` },
+        redirect: "if_required",
+      });
 
-                if (data.success) {
-                    localStorage.setItem("minix-last-order", JSON.stringify(data.order));
-                    onSuccess();
-                }
-            } catch (err) {
-                console.error("Mock payment failed", err);
-                alert("Mock payment failed");
-            } finally {
-                setIsProcessing(false);
-            }
-        }, 2000);
-    };
+      if (error) {
+        setMessage(error.message || "Payment failed. Please try another payment method.");
+        setIsProcessing(false);
+      } else if (paymentIntent?.status === "succeeded") {
+        await createOrder(paymentIntent);
+      }
+    } catch (error) {
+      setMessage(error.message || "Payment failed. Please try again.");
+      setIsProcessing(false);
+    }
+  };
 
-    return (
-        <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="bg-white/10 p-4 rounded-xl mb-6">
-                <p className="text-yellow-400 text-sm font-semibold mb-2">⚡ DEMO MODE ACTIVE</p>
-                <p className="text-xs text-gray-400">Stripe keys are missing. Using Simulated Gateway.</p>
-            </div>
-
-            <div className="space-y-4">
-                <div>
-                    <label className="block text-sm text-gray-400 mb-1">Card Number</label>
-                    <div className="relative">
-                        <input
-                            type="text"
-                            name="cardNumber"
-                            placeholder="0000 0000 0000 0000"
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-white/30"
-                            value={formData.cardNumber}
-                            onChange={handleChange}
-                            required
-                        />
-                        <div className="absolute right-4 top-3.5 flex gap-2">
-                            <div className="w-8 h-5 bg-white/20 rounded"></div>
-                            <div className="w-8 h-5 bg-white/20 rounded"></div>
-                        </div>
-                    </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-4">
-                    <div>
-                        <label className="block text-sm text-gray-400 mb-1">Expiry Date</label>
-                        <input
-                            type="text"
-                            name="expiry"
-                            placeholder="MM/YY"
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-white/30"
-                            value={formData.expiry}
-                            onChange={handleChange}
-                            required
-                        />
-                    </div>
-                    <div>
-                        <label className="block text-sm text-gray-400 mb-1">CVC</label>
-                        <input
-                            type="text"
-                            name="cvc"
-                            placeholder="123"
-                            className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-white/30"
-                            value={formData.cvc}
-                            onChange={handleChange}
-                            required
-                        />
-                    </div>
-                </div>
-
-                <div>
-                    <label className="block text-sm text-gray-400 mb-1">Cardholder Name</label>
-                    <input
-                        type="text"
-                        name="name"
-                        placeholder="Name on Card"
-                        className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 focus:outline-none focus:border-white/30"
-                        value={formData.name}
-                        onChange={handleChange}
-                        required
-                    />
-                </div>
-            </div>
-
-            <button
-                disabled={isProcessing}
-                className="w-full mt-6 bg-white text-black font-bold py-4 rounded-xl hover:bg-gray-200 transition-all disabled:opacity-50"
-            >
-                {isProcessing ? "Processing Payment..." : `Pay $${orderData.totalPrice.toFixed(2)}`}
-            </button>
-        </form>
-    );
-};
-// --- END MOCK FORM ---
-
-
-const CheckoutForm = ({ clientSecret, orderData }) => {
-    const stripe = useStripe();
-    const elements = useElements();
-    const [message, setMessage] = useState(null);
-    const [isProcessing, setIsProcessing] = useState(false);
-    const navigate = useNavigate();
-    const { clearCart } = useCart();
-
-    const handleSubmit = async (e) => {
-        e.preventDefault();
-
-        if (!stripe || !elements) return;
-
-        setIsProcessing(true);
-
-        const { error, paymentIntent } = await stripe.confirmPayment({
-            elements,
-            confirmParams: {
-                return_url: window.location.origin + "/order-success",
-            },
-            redirect: "if_required",
-        });
-
-        if (error) {
-            setMessage(error.message);
-            setIsProcessing(false);
-        } else if (paymentIntent && paymentIntent.status === "succeeded") {
-            try {
-                const { data } = await axios.post(
-                    `${API_BASE_URL}/api/orders`,
-                    {
-                        ...orderData,
-                        paymentInfo: {
-                            id: paymentIntent.id,
-                            status: paymentIntent.status,
-                        },
-                    },
-                    { withCredentials: true }
-                );
-
-                if (data.success) {
-                    localStorage.setItem("minix-last-order", JSON.stringify(data.order));
-                    clearCart();
-                    navigate("/order-success");
-                }
-            } catch (err) {
-                const errorMsg = err.response?.data?.message || err.message || "Order creation failed";
-                setMessage(`Payment success, but Order failed: ${errorMsg}`);
-                console.error("Order Creation Error:", err);
-            }
-            setIsProcessing(false);
-        }
-    };
-
-    return (
-        <form onSubmit={handleSubmit} className="space-y-6">
-            <PaymentElement id="payment-element" />
-
-            {message && (
-                <div className="p-3 bg-red-500/10 border border-red-500/20 text-red-500 rounded-lg text-sm">
-                    {message}
-                </div>
-            )}
-
-            <button
-                disabled={isProcessing || !stripe || !elements}
-                id="submit"
-                className="w-full bg-white text-black font-bold py-4 rounded-xl hover:bg-gray-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-                {isProcessing ? "Processing..." : "Pay Now"}
-            </button>
-
-
-        </form>
-    );
-};
+  return (
+    <form onSubmit={handleSubmit} className="space-y-6">
+      <PaymentElement id="payment-element" />
+      {message && <p role="alert" className="p-3 bg-red-500/10 border border-red-500/20 text-red-300 rounded-lg text-sm">{message}</p>}
+      <button
+        type="submit"
+        disabled={!stripe || !elements || isProcessing || isCompleting}
+        className="w-full bg-white text-black font-bold py-4 rounded-xl hover:bg-gray-200 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        {isProcessing || isCompleting ? "Processing..." : `Pay $${orderData.totalPrice.toFixed(2)}`}
+      </button>
+    </form>
+  );
+}
 
 export default function Payment() {
-    const [clientSecret, setClientSecret] = useState("");
-    const [paymentMode, setPaymentMode] = useState("stripe"); // 'stripe' or 'mock'
+  const [clientSecret, setClientSecret] = useState(() =>
+    new URLSearchParams(window.location.search).get("payment_intent_client_secret") || ""
+  );
+  const [intentError, setIntentError] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
 
-    const location = useLocation();
-    const navigate = useNavigate();
-    const { clearCart } = useCart();
-    const orderData = location.state?.orderData;
+  const savedOrder = useMemo(() => {
+    try {
+      return JSON.parse(sessionStorage.getItem("minix-payment-order") || "null");
+    } catch {
+      return null;
+    }
+  }, []);
+  const orderData = location.state?.orderData || savedOrder;
 
-    useEffect(() => {
-        if (!orderData) {
-            navigate("/cart");
-            return;
-        }
+  useEffect(() => {
+    if (!orderData) {
+      navigate("/cart", { replace: true });
+      return;
+    }
 
-        // Create PaymentIntent
-        const createIntent = async () => {
-            try {
-                const { data } = await axios.post(
-                    `${API_BASE_URL}/api/payments/create-payment-intent`,
-                    {
-                        items: orderData.items,
-                        currency: "usd",
-                    },
-                    { withCredentials: true }
-                );
+    // The return URL carries the existing secret, so do not create a second intent.
+    if (new URLSearchParams(window.location.search).get("payment_intent_client_secret")) return;
+    if (!publishableKey) return;
 
-                if (data.clientSecret) {
-                    setClientSecret(data.clientSecret);
-                } else {
-                    // Fallback or error if no secret
-                    console.error("No client secret returned");
-                }
+    let cancelled = false;
+    axios.post(
+      `${API_BASE_URL}/api/payments/create-payment-intent`,
+      { items: orderData.items, currency: "usd" },
+      { withCredentials: true }
+    ).then(({ data }) => {
+      if (!cancelled) setClientSecret(data.clientSecret || "");
+      if (!data.clientSecret && !cancelled) setIntentError("Payment could not be initialized. Please try again.");
+    }).catch((error) => {
+      if (cancelled) return;
+      setIntentError(error.response?.data?.message || "Could not connect to the payment service.");
+    });
 
-            } catch (error) {
-                console.error("Failed to init payment", error);
-                const msg = error.response?.data?.message || "Found issue connecting to payment gateway";
-                alert(msg);
-                if (error.response?.status === 400 || error.response?.status === 404) {
-                    navigate("/cart"); // Go back if stock issue
-                }
-            }
-        };
+    return () => { cancelled = true; };
+  }, [navigate, orderData]);
 
-        createIntent();
-    }, [orderData, navigate]);
+  return (
+    <div className="min-h-screen bg-black text-white font-inter">
+      <Navbar />
+      <main className="pt-32 pb-20 px-4 max-w-lg mx-auto">
+        <h1 className="text-3xl font-bold mb-8 text-center">Secure Payment</h1>
+        <div className="bg-white/5 border border-white/10 p-8 rounded-3xl backdrop-blur-xl">
+          <div className="mb-8">
+            <p className="text-gray-400 text-sm mb-1">Total Amount</p>
+            <p className="text-4xl font-bold">${Number(orderData?.totalPrice || 0).toFixed(2)}</p>
+          </div>
 
-    return (
-        <div className="min-h-screen bg-black text-white font-inter">
-            <Navbar />
-
-            <div className="pt-32 pb-20 px-4 max-w-lg mx-auto">
-                <h1 className="text-3xl font-bold mb-8 text-center">Secure Payment</h1>
-
-                <div className="bg-white/5 border border-white/10 p-8 rounded-3xl backdrop-blur-xl">
-                    <div className="mb-8">
-                        <p className="text-gray-400 text-sm mb-1">Total Amount</p>
-                        <p className="text-4xl font-bold">${orderData?.totalPrice?.toFixed(2)}</p>
-                    </div>
-
-                    {clientSecret ? (
-                        <Elements stripe={stripePromise} options={{ clientSecret, theme: 'night', appearance: { theme: 'night', variables: { colorPrimary: '#ffffff', colorBackground: '#1a1a1a', colorText: '#ffffff' } } }}>
-                            <CheckoutForm clientSecret={clientSecret} orderData={orderData} />
-                        </Elements>
-                    ) : (
-                        <p className="text-center text-gray-400">Loading Payment Gateway...</p>
-                    )}
-                </div>
-            </div>
-
-            <Footer />
+          {!publishableKey ? (
+            <p role="alert" className="text-amber-300 text-sm">Online payment is not configured. Please choose Cash on Delivery or contact the store owner.</p>
+          ) : intentError ? (
+            <p role="alert" className="text-red-300 text-sm">{intentError}</p>
+          ) : clientSecret && stripePromise ? (
+            <Elements stripe={stripePromise} options={{ clientSecret, appearance: { theme: "night", variables: { colorPrimary: "#ffffff", colorBackground: "#1a1a1a", colorText: "#ffffff" } } }}>
+              <CheckoutForm clientSecret={clientSecret} orderData={orderData} />
+            </Elements>
+          ) : (
+            <p className="text-center text-gray-400">Loading payment options...</p>
+          )}
         </div>
-    );
+      </main>
+      <Footer />
+    </div>
+  );
 }

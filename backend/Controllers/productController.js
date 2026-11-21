@@ -14,6 +14,7 @@ exports.createProduct = asyncHandler(async (req, res) => {
     images,
     category,
     isFeatured,
+    variants,
   } = req.body;
 
   if (!name || !price || !images || !category) {
@@ -29,6 +30,7 @@ exports.createProduct = asyncHandler(async (req, res) => {
     stock,
     images,
     category,
+    variants,
     isFeatured: isFeatured || false,
   });
 

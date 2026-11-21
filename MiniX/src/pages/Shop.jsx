@@ -45,7 +45,16 @@ export default function Shop() {
   const [activeCategory, setActiveCategory] = useState(categoryFromURL);
   const [searchQuery, setSearchQuery] = useState(searchFromURL);
   const [sortType, setSortType] = useState("relevance");
+  const [selectedSize, setSelectedSize] = useState("");
+  const [selectedPriceRange, setSelectedPriceRange] = useState("");
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
+
+  const priceRanges = [
+    { key: "under-50", label: "Under $50", matches: (price) => price < 50 },
+    { key: "50-100", label: "$50 - $99.99", matches: (price) => price >= 50 && price < 100 },
+    { key: "100-200", label: "$100 - $200", matches: (price) => price >= 100 && price <= 200 },
+    { key: "over-200", label: "Over $200", matches: (price) => price > 200 },
+  ];
 
   useEffect(() => {
     setActiveCategory(categoryFromURL.toUpperCase());
@@ -75,8 +84,11 @@ export default function Shop() {
   const filteredProducts = productData.filter((p) => {
     const productCategory = (p.category?.slug || "UNCATEGORIZED").toUpperCase();
     const matchesCategory = activeCategory === "ALL" || productCategory === activeCategory;
-    const matchesSearch = p.name.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+    const matchesSearch = (p.name || "").toLowerCase().includes(searchQuery.toLowerCase());
+    const matchesSize = !selectedSize || p.variants?.sizes?.includes(selectedSize);
+    const range = priceRanges.find((item) => item.key === selectedPriceRange);
+    const matchesPrice = !range || range.matches(p.price);
+    return matchesCategory && matchesSearch && matchesSize && matchesPrice;
   });
 
   const sortedProducts = [...filteredProducts].sort((a, b) => {
@@ -153,34 +165,41 @@ export default function Shop() {
         </div>
       </div>
 
-      {/* Mock Size Filter */}
+      {/* Size filter */}
       <div className="mb-8 border-b border-white/10 pb-8">
         <h3 className="text-sm font-bold uppercase tracking-widest mb-4">Size</h3>
         <div className="grid grid-cols-4 gap-2">
-          {['S', 'M', 'L', 'XL'].map(size => (
-            <button key={size} className="border border-white/20 text-zinc-500 text-[10px] font-mono py-2 hover:border-white hover:text-white transition-colors">
+          {["S", "M", "L", "XL"].map((size) => (
+            <button
+              key={size}
+              type="button"
+              aria-pressed={selectedSize === size}
+              onClick={() => setSelectedSize((current) => current === size ? "" : size)}
+              className={`border text-[10px] font-mono py-2 transition-colors ${selectedSize === size ? "border-white bg-white text-black" : "border-white/20 text-zinc-500 hover:border-white hover:text-white"}`}
+            >
               {size}
             </button>
           ))}
         </div>
       </div>
 
-      {/* Mock Price Range Filter */}
+      {/* Price range filter */}
       <div className="mb-8 border-b border-white/10 pb-8">
         <h3 className="text-sm font-bold uppercase tracking-widest mb-4">Price Range</h3>
         <div className="flex flex-col gap-4">
-          {[
-            "Under $50",
-            "$50 - $100",
-            "$100 - $200",
-            "Over $200"
-          ].map((range) => (
-            <label key={range} className="flex items-center gap-3 cursor-pointer group">
-              <div className="w-4 h-4 border border-white/30 group-hover:border-white/60 flex items-center justify-center transition-colors"></div>
-              <span className="text-xs font-mono uppercase tracking-widest text-zinc-500 group-hover:text-zinc-300">
-                {range}
+          {priceRanges.map((range) => (
+            <button
+              key={range.key}
+              type="button"
+              aria-pressed={selectedPriceRange === range.key}
+              onClick={() => setSelectedPriceRange((current) => current === range.key ? "" : range.key)}
+              className={`flex items-center gap-3 text-left group ${selectedPriceRange === range.key ? "text-white" : "text-zinc-500 hover:text-zinc-300"}`}
+            >
+              <span className={`w-4 h-4 border flex items-center justify-center transition-colors ${selectedPriceRange === range.key ? "border-white" : "border-white/30 group-hover:border-white/60"}`}>
+                {selectedPriceRange === range.key && <span className="w-2 h-2 bg-white" />}
               </span>
-            </label>
+              <span className="text-xs font-mono uppercase tracking-widest">{range.label}</span>
+            </button>
           ))}
         </div>
       </div>

@@ -55,7 +55,7 @@ export default function ProductPage() {
       numReviews: dbProduct.numReviews || 0,
       reviews: dbProduct.reviews || [],
       variants: {
-        sizes: ["S", "M", "L", "XL"],
+        sizes: dbProduct.variants?.sizes?.length ? dbProduct.variants.sizes : ["S", "M", "L", "XL"],
         colors: [
           { name: "Obsidian", hex: "#111111" },
           { name: "Bone", hex: "#eaeaea" },

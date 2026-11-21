@@ -16,6 +16,7 @@ export default function AdminProductForm({
         stock: "",
         category: "",
         images: "",
+        sizes: "S, M, L, XL",
         isFeatured: false,
     });
     const [categories, setCategories] = useState([]);
@@ -31,6 +32,7 @@ export default function AdminProductForm({
                 stock: product.stock,
                 category: product.category?._id || "",
                 images: product.images ? product.images.join(",") : "", // Handle array
+                sizes: product.variants?.sizes?.join(", ") || "S, M, L, XL",
                 isFeatured: product.isFeatured || false,
             });
         }
@@ -61,6 +63,9 @@ export default function AdminProductForm({
             const payload = {
                 ...formData,
                 images: formData.images.split(",").map((url) => url.trim()), // Split by comma
+                variants: {
+                    sizes: formData.sizes.split(",").map((size) => size.trim()).filter(Boolean),
+                },
             };
 
             if (product) {
@@ -140,7 +145,7 @@ export default function AdminProductForm({
 
                         <div className="grid grid-cols-2 gap-6">
                             <div className="space-y-2">
-                                <label className="text-sm text-white/60">Price (₹)</label>
+                                <label className="text-sm text-white/60">Price (USD)</label>
                                 <input
                                     name="price"
                                     type="number"
@@ -164,6 +169,17 @@ export default function AdminProductForm({
                                     placeholder="100"
                                 />
                             </div>
+                        </div>
+
+                        <div className="space-y-2">
+                            <label className="text-sm text-white/60">Available Sizes (comma separated)</label>
+                            <input
+                                name="sizes"
+                                value={formData.sizes}
+                                onChange={handleChange}
+                                className="input w-full"
+                                placeholder="S, M, L, XL"
+                            />
                         </div>
 
                         <div className="space-y-2">

@@ -44,6 +44,11 @@ const productSchema = new mongoose.Schema(
       default: 0,
     },
 
+    variants: {
+      sizes: { type: [String], default: ["S", "M", "L", "XL"] },
+      colors: { type: [String], default: [] },
+    },
+
     images: {
       type: [String],
       required: true,

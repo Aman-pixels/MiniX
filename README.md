@@ -43,6 +43,24 @@ A full-stack MERN e-commerce application with modern UI, admin dashboard, secure
 
 ## 🚀 Deployment Guide
 
+### Recommended: Deploy the full app to Vercel
+
+The repository root contains both the Vite storefront and the Express API. Import the repository into Vercel and set **Root Directory** to `.` (the repository root). The root `vercel.json` builds `MiniX` and routes `/api/*` to the serverless API. Do not set the project root to `MiniX`, because that omits the API function.
+
+Set these Vercel environment variables:
+
+```bash
+MONGO_URI=your_mongodb_connection_string
+JWT_SECRET=your_long_random_secret
+STRIPE_SECRET_KEY=your_stripe_secret_key
+VITE_STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
+EMAIL_USER=your_email@example.com
+EMAIL_PASS=your_email_app_password
+FRONTEND_URL=https://your-vercel-domain.vercel.app
+```
+
+The frontend calls same-origin `/api` routes, so `VITE_API_BASE_URL` can stay unset for this deployment. Redeploy after changing environment variables.
+
 ### Prerequisites
 - Node.js (v14 or higher)
 - MongoDB Atlas account (or local MongoDB)
@@ -104,7 +122,9 @@ heroku config:set MONGO_URI=your_mongo_uri
 git push heroku main
 ```
 
-### Frontend Deployment
+### Separate Frontend Deployment
+
+Use this only when the backend is deployed to a different host. Set `VITE_API_BASE_URL` in the frontend build to that backend's base URL. For a single Vercel deployment, follow the recommended setup above.
 
 #### 1. Environment Variables
 Create a `.env` file in `/MiniX` with:

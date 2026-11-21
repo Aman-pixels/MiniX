@@ -1,5 +1,4 @@
 const express = require("express");
-const mongoose = require("mongoose");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 require("dotenv").config();
@@ -75,18 +74,14 @@ app.use("/api/contact", require("./Routes/contactRoutes"));
 // ERROR HANDLER (Last middleware)
 app.use(errorHandler);
 
-// DB + SERVER
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => {
-    console.log("MongoDB Connected");
-    // Only listen if not running in a Vercel Serverless environment
-    if (!process.env.VERCEL) {
-      app.listen(PORT, () => console.log(`Server running on port ${PORT}`));
-    }
-  })
-  .catch((err) => {
-    console.error("MongoDB connection error:", err);
-  });
+// Start the local server only after the database is ready. Vercel uses api/index.js.
+if (!process.env.VERCEL) {
+  require("./Config/connectDB")()
+    .then(() => app.listen(PORT, () => console.log(`Server running on port ${PORT}`)))
+    .catch((error) => {
+      console.error("MongoDB connection error:", error);
+      process.exitCode = 1;
+    });
+}
 
 module.exports = app;
