@@ -54,12 +54,19 @@ MONGO_URI=your_mongodb_connection_string
 JWT_SECRET=your_long_random_secret
 STRIPE_SECRET_KEY=your_stripe_secret_key
 VITE_STRIPE_PUBLISHABLE_KEY=your_stripe_publishable_key
+VITE_FIREBASE_API_KEY=your_firebase_web_api_key
+VITE_FIREBASE_AUTH_DOMAIN=your-project.firebaseapp.com
+VITE_FIREBASE_PROJECT_ID=your-firebase-project-id
+VITE_FIREBASE_STORAGE_BUCKET=your-project.firebasestorage.app
+VITE_FIREBASE_MESSAGING_SENDER_ID=your_sender_id
+VITE_FIREBASE_APP_ID=your_firebase_app_id
+FIREBASE_PROJECT_ID=your-firebase-project-id
 EMAIL_USER=your_email@example.com
 EMAIL_PASS=your_email_app_password
 FRONTEND_URL=https://your-vercel-domain.vercel.app
 ```
 
-The frontend calls same-origin `/api` routes, so `VITE_API_BASE_URL` can stay unset for this deployment. Redeploy after changing environment variables.
+The frontend calls same-origin `/api` routes, so `VITE_API_BASE_URL` can stay unset for this deployment. Firebase web configuration is required for sign-in and registration; without it, public pages still render but authentication stays unavailable. Redeploy after changing environment variables.
 
 ### Prerequisites
 - Node.js (v14 or higher)

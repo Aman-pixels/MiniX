@@ -1,9 +1,7 @@
 const PaymentMethod = require("../Models/PaymentMethod");
 const asyncHandler = require("../Middleware/asyncHandler");
 const orderItemsHash = require("../utils/orderItemsHash");
-
-// Initialize Stripe
-const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+const getStripe = require("../Config/getStripe");
 
 // @desc    Create Payment Intent
 // @route   POST /api/payments/create-payment-intent
@@ -12,6 +10,7 @@ const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
 // @route   POST /api/payments/create-payment-intent
 // @access  Private
 exports.createPaymentIntent = asyncHandler(async (req, res) => {
+    const stripe = getStripe(res);
 
     const { items, currency = "usd" } = req.body;
 

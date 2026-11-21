@@ -2,7 +2,7 @@
 import React, { createContext, useState, useEffect, useContext } from "react";
 import axios from "axios";
 import API_BASE_URL from "../config";
-import { auth } from "../firebase";
+import { auth, firebaseConfigured } from "../firebase";
 import { 
   createUserWithEmailAndPassword, 
   signInWithEmailAndPassword, 
@@ -24,6 +24,11 @@ export function AuthProvider({ children }) {
 
   // Auto fetch user on page refresh via Firebase
   useEffect(() => {
+    if (!auth) {
+      setLoading(false);
+      return undefined;
+    }
+
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
         // Securely sync Firebase login state with Express Backend Cookie layer
@@ -52,6 +57,7 @@ export function AuthProvider({ children }) {
 
   // Register
   const registerUser = async (name, email, password) => {
+    if (!firebaseConfigured) throw new Error("Firebase Authentication is not configured for this deployment.");
     const userCredential = await createUserWithEmailAndPassword(auth, email, password);
     await firebaseUpdateProfile(userCredential.user, { displayName: name });
     setUser({
@@ -65,12 +71,14 @@ export function AuthProvider({ children }) {
 
   // Login
   const loginUser = async (email, password) => {
+    if (!firebaseConfigured) throw new Error("Firebase Authentication is not configured for this deployment.");
     const userCredential = await signInWithEmailAndPassword(auth, email, password);
     return userCredential.user;
   };
 
   // Google Login
   const loginWithGoogle = async () => {
+    if (!firebaseConfigured) throw new Error("Firebase Authentication is not configured for this deployment.");
     const provider = new GoogleAuthProvider();
     const userCredential = await signInWithPopup(auth, provider);
     return userCredential.user;
@@ -78,7 +86,7 @@ export function AuthProvider({ children }) {
 
   // Update profile
   const updateProfile = async (name, email) => {
-    if (auth.currentUser) {
+    if (auth?.currentUser) {
       await firebaseUpdateProfile(auth.currentUser, { displayName: name });
       setUser((prev) => ({ ...prev, name }));
       return auth.currentUser;
@@ -87,14 +95,14 @@ export function AuthProvider({ children }) {
 
   // Update password
   const updatePassword = async (oldPassword, newPassword) => {
-    if (auth.currentUser) {
+    if (auth?.currentUser) {
       await firebaseUpdatePassword(auth.currentUser, newPassword);
     }
   };
 
   // Logout
   const logoutUser = async () => {
-    await signOut(auth);
+    if (auth) await signOut(auth);
     setUser(null);
   };
 

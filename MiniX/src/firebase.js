@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase/app";
 import { getAnalytics } from "firebase/analytics";
 import { getAuth } from "firebase/auth";
+import { isSupported } from "firebase/analytics";
 
 const firebaseConfig = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
@@ -12,17 +13,24 @@ const firebaseConfig = {
   measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID
 };
 
-// Initialize Firebase
-const app = initializeApp(firebaseConfig);
+const requiredConfig = [
+  firebaseConfig.apiKey,
+  firebaseConfig.authDomain,
+  firebaseConfig.projectId,
+  firebaseConfig.appId,
+];
+export const firebaseConfigured = requiredConfig.every(Boolean);
 
-// Conditionally initialize Analytics to prevent crashes in blocked/dev environments
-import { isSupported } from "firebase/analytics";
-isSupported().then((supported) => {
-  if (supported) {
-    getAnalytics(app);
-  }
-});
+// Public pages should still render when deploy-time Firebase config is missing.
+const app = firebaseConfigured ? initializeApp(firebaseConfig) : null;
+export const auth = app ? getAuth(app) : null;
 
-// Initialize Firebase Auth
-export const auth = getAuth(app);
+if (app && typeof window !== "undefined") {
+  isSupported()
+    .then((supported) => {
+      if (supported) getAnalytics(app);
+    })
+    .catch((error) => console.warn("Firebase Analytics unavailable:", error));
+}
+
 export default app;

@@ -5,7 +5,7 @@ const mongoose = require("mongoose");
 const asyncHandler = require("../Middleware/asyncHandler");
 const sendEmail = require("../utils/sendEmail");
 const orderItemsHash = require("../utils/orderItemsHash");
-const stripe = require("stripe")(process.env.STRIPE_SECRET_KEY);
+const getStripe = require("../Config/getStripe");
 
 // Helper to resolve product ID
 const resolveProductId = async (idOrSlug) => {
@@ -115,7 +115,7 @@ exports.createOrder = asyncHandler(async (req, res) => {
       return res.status(200).json({ success: true, message: "Order already created", order: existingOrder });
     }
 
-    const intent = await stripe.paymentIntents.retrieve(paymentIntentId);
+    const intent = await getStripe(res).paymentIntents.retrieve(paymentIntentId);
     if (
       intent.status !== "succeeded" ||
       intent.amount !== Math.round(totalAmount * 100) ||
