@@ -67,7 +67,6 @@ exports.createOrder = asyncHandler(async (req, res) => {
   const stockByProduct = new Map();
   for (const selection of groupedItems.values()) {
     const { productId, quantity, size, color } = selection;
-    const { quantity, size, color } = selection;
     const product = await Product.findById(productId);
     if (!product) {
       res.status(404);
