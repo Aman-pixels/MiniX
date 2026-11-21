@@ -147,7 +147,7 @@ export default function AuthPage() {
             <p className="text-xs uppercase tracking-[0.24em] text-zinc-400">
               Welcome to
             </p>
-            <h1 className="text-2xl font-semibold">MiniX</h1>
+            <img src="/minix-logo.svg" alt="MiniX — Future Kinetics" className="h-9 w-auto mt-2" />
           </div>
 
           {/* Tabs */}

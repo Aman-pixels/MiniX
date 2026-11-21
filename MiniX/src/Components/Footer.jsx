@@ -5,7 +5,7 @@ export default function Footer() {
     <footer className="bg-[#1e1f22] text-white pt-20 pb-10 border-t border-[#47484c]">
       <div className="max-w-[1400px] mx-auto px-6 lg:px-12 grid grid-cols-1 md:grid-cols-12 gap-12">
         <div className="md:col-span-5">
-          <h2 className="text-4xl font-black uppercase tracking-tighter mb-4">MiniX</h2>
+          <img src="/minix-logo.svg" alt="MiniX — Future Kinetics" className="h-10 w-auto mb-4" />
           <p className="text-zinc-400 font-mono text-xs uppercase tracking-widest max-w-sm leading-relaxed">
             Engineered for the future. Advanced kinematics and brutalist aesthetics.
           </p>

@@ -109,14 +109,14 @@ export default function Navbar() {
           </div>
 
           {/* LOGO (CENTER) */}
-          <div 
+          <button
+            type="button"
             onClick={() => navigate("/")}
-            className="flex-1 text-center cursor-pointer"
+            aria-label="MiniX home"
+            className="flex-1 flex justify-center cursor-pointer hover:opacity-80 transition-opacity"
           >
-            <span className="text-2xl font-black tracking-tighter uppercase text-white hover:opacity-80 transition-opacity">
-              MiniX
-            </span>
-          </div>
+            <img src="/minix-logo.svg" alt="MiniX — Future Kinetics" className="h-8 w-auto" />
+          </button>
 
           {/* ACTIONS (RIGHT) */}
           <div className="flex-1 flex items-center justify-end gap-6 text-white">
@@ -222,9 +222,9 @@ export default function Navbar() {
 
                 {/* Left Panel Header */}
                 <div className="relative z-10 flex gap-6 items-start animate-stagger shrink-0" style={{ animationDelay: '0.1s' }}>
-                  <span className="text-3xl font-black tracking-tighter uppercase cursor-pointer" onClick={() => { setMenuOpen(false); navigate("/"); }}>
-                    MiniX
-                  </span>
+                  <button type="button" aria-label="MiniX home" className="cursor-pointer" onClick={() => { setMenuOpen(false); navigate("/"); }}>
+                    <img src="/minix-logo.svg" alt="MiniX — Future Kinetics" className="h-9 w-auto" />
+                  </button>
                   <span className="text-[9px] font-mono text-zinc-500 uppercase tracking-widest leading-relaxed mt-1 hidden sm:block">
                     Minimal outside.<br/>Loud inside.
                   </span>

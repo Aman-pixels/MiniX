@@ -1,14 +1,5 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
-  <rect width="64" height="64" rx="14" fill="#000000"/>
-  <text
-    x="50%"
-    y="50%"
-    dominant-baseline="central"
-    text-anchor="middle"
-    font-family="'Helvetica Neue', Arial, sans-serif"
-    font-weight="700"
-    font-size="22"
-    letter-spacing="-1"
-    fill="#FFFFFF"
-  >MX</text>
+  <rect width="64" height="64" rx="12" fill="#050505"/>
+  <path d="M12 12h12l8 10 8-10h12L39 32l13 20H40L32 42l-8 10H12l13-20-13-20Z" fill="#fff"/>
+  <path d="M29 28h6v8h-6z" fill="#050505"/>
 </svg>
