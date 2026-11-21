@@ -45,7 +45,7 @@ A full-stack MERN e-commerce application with modern UI, admin dashboard, secure
 
 ### Recommended: Deploy the full app to Vercel
 
-The repository root contains both the Vite storefront and the Express API. Import the repository into Vercel and set **Root Directory** to `.` (the repository root). The root `vercel.json` builds `MiniX` and routes `/api/*` to the serverless API. Do not set the project root to `MiniX`, because that omits the API function.
+The repository root contains both the Vite storefront and the Express API. Import the repository into Vercel as a **multi-service project**, set **Root Directory** to `.` (the repository root), and use the **Services** application preset. The root `vercel.json` builds the `MiniX` storefront and routes `/api/*` to the Express backend service. Do not import only one of the detected applications.
 
 Set these Vercel environment variables:
 

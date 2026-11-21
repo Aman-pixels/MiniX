@@ -2,6 +2,7 @@ const express = require("express");
 const cors = require("cors");
 const cookieParser = require("cookie-parser");
 require("dotenv").config();
+const connectDB = require("./Config/connectDB");
 
 // ROUTES
 const authRoutes = require("./Routes/authRoutes");
@@ -47,6 +48,11 @@ app.use(
   })
 );
 
+// Services and serverless requests must wait for MongoDB before reaching routes.
+app.use((req, res, next) => {
+  connectDB().then(() => next()).catch(next);
+});
+
 // ROUTE MOUNTS (AFTER app IS CREATED)
 const orderRoutes = require("./Routes/orderRoutes");
 const paymentRoutes = require("./Routes/paymentRoutes");
@@ -74,9 +80,9 @@ app.use("/api/contact", require("./Routes/contactRoutes"));
 // ERROR HANDLER (Last middleware)
 app.use(errorHandler);
 
-// Start the local server only after the database is ready. Vercel uses api/index.js.
+// Start the local server only after the database is ready. Vercel Services invoke the exported app.
 if (!process.env.VERCEL) {
-  require("./Config/connectDB")()
+  connectDB()
     .then(() => app.listen(PORT, () => console.log(`Server running on port ${PORT}`)))
     .catch((error) => {
       console.error("MongoDB connection error:", error);
