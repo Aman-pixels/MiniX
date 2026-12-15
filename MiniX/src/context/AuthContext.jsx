@@ -3,18 +3,30 @@ import React, { createContext, useState, useEffect, useContext } from "react";
 import axios from "axios";
 import API_BASE_URL from "../config";
 import { auth, firebaseConfigured } from "../firebase";
-import { 
-  createUserWithEmailAndPassword, 
-  signInWithEmailAndPassword, 
-  signOut, 
+import {
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  signOut,
   onAuthStateChanged,
   GoogleAuthProvider,
   signInWithPopup,
   updateProfile as firebaseUpdateProfile,
-  updatePassword as firebaseUpdatePassword 
+  updatePassword as firebaseUpdatePassword,
 } from "firebase/auth";
 
 const AuthContext = createContext();
+
+const normalizeUser = (u) => {
+  if (!u) return null;
+  return {
+    id: u.id || u._id || u.uid,
+    uid: u.uid || u.id || u._id,
+    name: u.name || u.displayName || "User",
+    email: u.email,
+    photoURL: u.photoURL || null,
+    isAdmin: Boolean(u.isAdmin),
+  };
+};
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
@@ -22,16 +34,29 @@ export function AuthProvider({ children }) {
 
   axios.defaults.baseURL = API_BASE_URL;
 
-  // Auto fetch user on page refresh via Firebase
+  const restoreExpressSession = async () => {
+    try {
+      const { data } = await axios.get("/api/auth/me", { withCredentials: true });
+      if (data?.user) {
+        setUser(normalizeUser(data.user));
+        return true;
+      }
+    } catch {
+      // Not authenticated via Express cookie
+    }
+    setUser(null);
+    return false;
+  };
+
+  // Auto fetch user on page refresh via Firebase or Express session cookie
   useEffect(() => {
     if (!auth) {
-      setLoading(false);
+      restoreExpressSession().finally(() => setLoading(false));
       return undefined;
     }
 
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       if (currentUser) {
-        // Securely sync Firebase login state with Express Backend Cookie layer
         try {
           const idToken = await currentUser.getIdToken();
           await axios.post("/api/auth/firebase", { idToken }, { withCredentials: true });
@@ -43,54 +68,109 @@ export function AuthProvider({ children }) {
           uid: currentUser.uid,
           name: currentUser.displayName || "User",
           email: currentUser.email,
-          photoURL: currentUser.photoURL
+          photoURL: currentUser.photoURL,
         });
       } else {
-        setUser(null);
-        // Clean backend session cookie as well
-        await axios.post("/api/auth/logout", {}, { withCredentials: true }).catch(() => null);
+        // Check if user is logged in via Express JWT cookie
+        await restoreExpressSession();
       }
       setLoading(false);
     });
     return () => unsubscribe();
   }, []);
 
-  // Register
+  // Register (Firebase primary when configured, Express /api/auth/register fallback)
   const registerUser = async (name, email, password) => {
-    if (!firebaseConfigured) throw new Error("Firebase Authentication is not configured for this deployment.");
-    const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-    await firebaseUpdateProfile(userCredential.user, { displayName: name });
-    setUser({
-      uid: userCredential.user.uid,
-      name,
-      email,
-      photoURL: userCredential.user.photoURL
-    });
-    return userCredential.user;
+    if (firebaseConfigured && auth) {
+      try {
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        await firebaseUpdateProfile(userCredential.user, { displayName: name });
+        const normalized = normalizeUser({
+          uid: userCredential.user.uid,
+          name,
+          email,
+          photoURL: userCredential.user.photoURL,
+        });
+        setUser(normalized);
+        return userCredential.user;
+      } catch (firebaseErr) {
+        const fallbackCodes = [
+          "auth/operation-not-allowed",
+          "auth/unauthorized-domain",
+          "auth/network-request-failed",
+          "auth/invalid-api-key",
+        ];
+        if (!fallbackCodes.includes(firebaseErr?.code)) {
+          throw firebaseErr;
+        }
+      }
+    }
+
+    const { data } = await axios.post(
+      "/api/auth/register",
+      { name, email, password },
+      { withCredentials: true }
+    );
+    const normalized = normalizeUser(data.user);
+    setUser(normalized);
+    return normalized;
   };
 
-  // Login
+  // Login (Firebase primary when configured, Express /api/auth/login fallback)
   const loginUser = async (email, password) => {
-    if (!firebaseConfigured) throw new Error("Firebase Authentication is not configured for this deployment.");
-    const userCredential = await signInWithEmailAndPassword(auth, email, password);
-    return userCredential.user;
+    if (firebaseConfigured && auth) {
+      try {
+        const userCredential = await signInWithEmailAndPassword(auth, email, password);
+        return userCredential.user;
+      } catch (firebaseErr) {
+        // Fallback to Express login if user was registered in MongoDB or Firebase isn't usable on this domain
+        try {
+          const { data } = await axios.post(
+            "/api/auth/login",
+            { email, password },
+            { withCredentials: true }
+          );
+          const normalized = normalizeUser(data.user);
+          setUser(normalized);
+          return normalized;
+        } catch (expressErr) {
+          // Prefer Express message if it's a credential error and Firebase wasn't configured for this user
+          if (expressErr?.response?.data?.message && firebaseErr?.code !== "auth/wrong-password") {
+            throw firebaseErr;
+          }
+          throw firebaseErr;
+        }
+      }
+    }
+
+    const { data } = await axios.post(
+      "/api/auth/login",
+      { email, password },
+      { withCredentials: true }
+    );
+    const normalized = normalizeUser(data.user);
+    setUser(normalized);
+    return normalized;
   };
 
   // Google Login
   const loginWithGoogle = async () => {
-    if (!firebaseConfigured) throw new Error("Firebase Authentication is not configured for this deployment.");
+    if (!firebaseConfigured || !auth) {
+      throw new Error("Google sign-in is not configured for this deployment. Please use email & password.");
+    }
     const provider = new GoogleAuthProvider();
     const userCredential = await signInWithPopup(auth, provider);
     return userCredential.user;
   };
 
   // Update profile
-  const updateProfile = async (name, email) => {
+  const updateProfile = async (name) => {
     if (auth?.currentUser) {
       await firebaseUpdateProfile(auth.currentUser, { displayName: name });
       setUser((prev) => ({ ...prev, name }));
       return auth.currentUser;
     }
+    setUser((prev) => (prev ? { ...prev, name } : prev));
   };
 
   // Update password
@@ -102,7 +182,9 @@ export function AuthProvider({ children }) {
 
   // Logout
   const logoutUser = async () => {
-    if (auth) await signOut(auth);
+    if (auth) await signOut(auth).catch(() => null);
+    await axios.post("/api/auth/logout", {}, { withCredentials: true }).catch(() => null);
+    localStorage.removeItem("user");
     setUser(null);
   };
 

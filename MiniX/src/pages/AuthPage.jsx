@@ -65,14 +65,32 @@ export default function AuthPage() {
       setSubmitting(true);
       if (activeTab === "register") {
         await registerUser(name.trim(), email.trim(), password);
+        toast.success("Account created successfully!");
       } else {
         await loginUser(email.trim(), password);
+        toast.success("Welcome back!");
       }
-    } catch {
+    } catch (err) {
+      console.error("[Auth Error]:", err);
+      const code = err?.code;
+      const backendMsg = err?.response?.data?.message;
+      let friendly = backendMsg || err?.message;
+
+      if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
+        friendly = "Invalid email or password. If you're new, switch to Sign up.";
+      } else if (code === "auth/email-already-in-use") {
+        friendly = "An account with this email already exists. Try logging in.";
+      } else if (code === "auth/weak-password") {
+        friendly = "Password should be at least 6 characters.";
+      } else if (code === "auth/unauthorized-domain") {
+        friendly = "This domain is not authorized for Firebase sign-in.";
+      }
+
       setErrorMsg(
-        activeTab === "login"
-          ? "Login failed. Please check your credentials."
-          : "Registration failed. Please try again."
+        friendly ||
+          (activeTab === "login"
+            ? "Login failed. Please check your credentials."
+            : "Registration failed. Please try again.")
       );
     } finally {
       setSubmitting(false);

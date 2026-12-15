@@ -40,8 +40,28 @@ exports.register = asyncHandler(async (req, res) => {
     console.error("[Email] Failed to send admin notification for signup", err);
   }
 
+  const token = jwt.sign({ id: user._id }, process.env.JWT_SECRET, {
+    expiresIn: "7d",
+  });
+
+  const isProduction = process.env.NODE_ENV === "production";
+
+  res.cookie("token", token, {
+    httpOnly: true,
+    secure: isProduction,
+    sameSite: isProduction ? "none" : "lax",
+    maxAge: 7 * 24 * 60 * 60 * 1000,
+  });
+
   console.log("[Auth] User registered safely:", user.email);
-  res.json({ message: "User registered", user });
+  res.json({
+    message: "User registered",
+    user: {
+      id: user._id,
+      name: user.name,
+      email: user.email,
+    },
+  });
 });
 
 exports.login = asyncHandler(async (req, res) => {
