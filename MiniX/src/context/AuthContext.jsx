@@ -16,6 +16,8 @@ import {
 
 const AuthContext = createContext();
 
+const DEMO_STORAGE_KEY = "minix_demo_user";
+
 const normalizeUser = (u) => {
   if (!u) return null;
   return {
@@ -25,6 +27,7 @@ const normalizeUser = (u) => {
     email: u.email,
     photoURL: u.photoURL || null,
     isAdmin: Boolean(u.isAdmin),
+    isDemo: Boolean(u.isDemo),
   };
 };
 
@@ -43,6 +46,15 @@ export function AuthProvider({ children }) {
       }
     } catch {
       // Not authenticated via Express cookie
+    }
+    try {
+      const savedDemo = localStorage.getItem(DEMO_STORAGE_KEY);
+      if (savedDemo) {
+        setUser(normalizeUser(JSON.parse(savedDemo)));
+        return true;
+      }
+    } catch {
+      // Ignore invalid localStorage
     }
     setUser(null);
     return false;
@@ -153,6 +165,20 @@ export function AuthProvider({ children }) {
     return normalized;
   };
 
+  // Demo Login (instant local session for demoing cart, wishlist, and checkout)
+  const loginDemo = () => {
+    const demoUser = normalizeUser({
+      id: "demo-user-001",
+      uid: "demo-user-001",
+      name: "Demo User",
+      email: "demo@minix.store",
+      isDemo: true,
+    });
+    localStorage.setItem(DEMO_STORAGE_KEY, JSON.stringify(demoUser));
+    setUser(demoUser);
+    return demoUser;
+  };
+
   // Google Login
   const loginWithGoogle = async () => {
     if (!firebaseConfigured || !auth) {
@@ -185,6 +211,7 @@ export function AuthProvider({ children }) {
     if (auth) await signOut(auth).catch(() => null);
     await axios.post("/api/auth/logout", {}, { withCredentials: true }).catch(() => null);
     localStorage.removeItem("user");
+    localStorage.removeItem(DEMO_STORAGE_KEY);
     setUser(null);
   };
 
@@ -195,6 +222,7 @@ export function AuthProvider({ children }) {
         loading,
         registerUser,
         loginUser,
+        loginDemo,
         loginWithGoogle,
         logoutUser,
         updateProfile,

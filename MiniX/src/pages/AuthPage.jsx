@@ -31,7 +31,7 @@ export default function AuthPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
 
-  const { user, loading, registerUser, loginUser, loginWithGoogle } = useAuth();
+  const { user, loading, registerUser, loginUser, loginDemo, loginWithGoogle } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -254,6 +254,19 @@ export default function AuthPage() {
               className="w-full mt-2 rounded-full bg-white text-black py-2.5 text-sm font-medium disabled:opacity-60"
             >
               {submitting ? <Loader /> : activeTab === "login" ? "Continue" : "Create account"}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                loginDemo();
+                toast.success("Signed in as Demo User!");
+                navigate(location.state?.from || "/", { replace: true });
+              }}
+              disabled={submitting}
+              className="w-full rounded-full border border-white/25 bg-white/5 text-white py-2.5 text-sm font-medium hover:bg-white/10 transition disabled:opacity-60"
+            >
+              Demo Login (Instant Access)
             </button>
           </form>
 
