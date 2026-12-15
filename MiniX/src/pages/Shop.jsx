@@ -10,6 +10,7 @@ import Navbar from "../Components/Navbar";
 import Footer from "../Components/Footer";
 import ProductCard from "../Components/ProductCard";
 import API_BASE_URL from "../config";
+import localProductData from "../data/productData";
 
 export default function Shop() {
   useSEO({
@@ -25,12 +26,31 @@ export default function Shop() {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    const normalizedLocal = localProductData.map((item) => ({
+      ...item,
+      category:
+        typeof item.category === "string"
+          ? {
+              name: item.category.charAt(0).toUpperCase() + item.category.slice(1),
+              slug: item.category,
+            }
+          : item.category,
+    }));
+
     const fetchProducts = async () => {
       try {
         const { data } = await axios.get(`${API_BASE_URL}/api/product/all`);
-        setProductData(data.products || []);
+        const apiProducts = data.products || [];
+        const existingSlugs = new Set(
+          apiProducts.map((p) => p.slug || p.id || p._id)
+        );
+        const missingLocal = normalizedLocal.filter(
+          (p) => !existingSlugs.has(p.slug || p.id)
+        );
+        setProductData([...apiProducts, ...missingLocal]);
       } catch (error) {
-        console.error("Failed to fetch products:", error);
+        console.error("Failed to fetch products, using local catalog:", error);
+        setProductData(normalizedLocal);
       } finally {
         setLoading(false);
       }

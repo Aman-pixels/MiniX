@@ -7,6 +7,7 @@ import { useAuth } from "../context/AuthContext";
 import { motion, AnimatePresence } from "framer-motion";
 import axios from "axios";
 import API_BASE_URL from "../config";
+import productData from "../data/productData";
 import {
   Search,
   User,
@@ -50,13 +51,27 @@ export default function Navbar() {
 
   useEffect(() => {
     if (searchQuery.trim().length > 1) {
+      const getLocalSuggestions = () => {
+        const q = searchQuery.trim().toLowerCase();
+        return productData
+          .filter(
+            (p) =>
+              p.name.toLowerCase().includes(q) ||
+              (typeof p.category === "string" && p.category.toLowerCase().includes(q))
+          )
+          .slice(0, 5);
+      };
+
       const fetchSuggestions = async () => {
         try {
           const { data } = await axios.get(`${API_BASE_URL}/api/product/search?q=${searchQuery}`);
-          setSearchSuggestions(data.products || []);
+          const apiResults = data.products || [];
+          setSearchSuggestions(apiResults.length > 0 ? apiResults : getLocalSuggestions());
           setShowSuggestions(true);
         } catch (e) {
           console.error(e);
+          setSearchSuggestions(getLocalSuggestions());
+          setShowSuggestions(true);
         }
       };
       const delay = setTimeout(fetchSuggestions, 300);

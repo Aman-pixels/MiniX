@@ -14,6 +14,7 @@ import { useCart } from "../context/CartContext";
 import { useWishlist } from "../context/WishlistContext";
 import axios from "axios";
 import API_BASE_URL from "../config";
+import productData from "../data/productData";
 
 export default function ProductPage() {
   const { id } = useParams();
@@ -33,12 +34,16 @@ export default function ProductPage() {
 
   useEffect(() => {
     window.scrollTo(0, 0);
+    const findLocalFallback = () =>
+      productData.find((item) => item.id === id || item.slug === id) || null;
+
     const fetchProduct = async () => {
       try {
         const { data } = await axios.get(`${API_BASE_URL}/api/product/${id}`);
-        setDbProduct(data.product);
+        setDbProduct(data.product || findLocalFallback());
       } catch (err) {
-        console.error("Failed to load product", err);
+        console.error("Failed to load product from API, checking local catalog", err);
+        setDbProduct(findLocalFallback());
       } finally {
         setLoading(false);
       }
@@ -48,20 +53,27 @@ export default function ProductPage() {
 
   const product = useMemo(() => {
     if (!dbProduct) return null;
+    const categoryName =
+      typeof dbProduct.category === "string"
+        ? dbProduct.category.charAt(0).toUpperCase() + dbProduct.category.slice(1)
+        : dbProduct.category?.name || "Product";
+
     return {
       ...dbProduct,
-      category: dbProduct.category?.name || "Product",
+      category: categoryName,
       rating: dbProduct.rating || 0,
-      numReviews: dbProduct.numReviews || 0,
+      numReviews: dbProduct.numReviews ?? dbProduct.reviewCount ?? 0,
       reviews: dbProduct.reviews || [],
       variants: {
         sizes: dbProduct.variants?.sizes?.length ? dbProduct.variants.sizes : ["S", "M", "L", "XL"],
-        colors: [
-          { name: "Obsidian", hex: "#111111" },
-          { name: "Bone", hex: "#eaeaea" },
-        ],
+        colors: dbProduct.variants?.colors?.length
+          ? dbProduct.variants.colors
+          : [
+              { name: "Obsidian", hex: "#111111" },
+              { name: "Bone", hex: "#eaeaea" },
+            ],
       },
-      details: {
+      details: dbProduct.details || {
         material: "100% Heavyweight Cotton",
         fit: "Oversized Brutalist Fit",
       }
